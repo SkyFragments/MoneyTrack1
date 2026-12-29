@@ -56,24 +56,24 @@ export class FileUtils {
       if (!FileUtils.changeAreaMode(area)) {
         throw new Error(`Failed to set file storage area mode: ${area}`);
       }
-      if (!fs.accessSync(srcPath, fs.AccessModeType.EXIST)) {
+      if (!await fs.access(srcPath, fs.AccessModeType.EXIST)) {
         throw new Error(`Source file does not exist: ${srcPath}`);
       }
-      if (!fs.accessSync(srcPath, fs.AccessModeType.READ)) {
+      if (!await fs.access(srcPath, fs.AccessModeType.READ)) {
         throw new Error(`Source file is not readable: ${srcPath}`);
       }
-      destFile = fs.openSync(
+      destFile = await fs.open(
         destPath,
         fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC,
       );
-      srcFile = fs.openSync(srcPath, fs.OpenMode.READ_ONLY);
-      fs.copyFileSync(srcFile.fd, destFile.fd);
+      srcFile = await fs.open(srcPath, fs.OpenMode.READ_ONLY);
+      await fs.copyFile(srcFile.fd, destFile.fd);
       return new fileUri.FileUri(destPath);
     } catch (err) {
       UtilLog.error(LOG_TAG, 'save file to cache failed. error:' + JSON.stringify(err))
     } finally {
-      FileUtils.safeClose(destFile);
-      FileUtils.safeClose(srcFile);
+      await FileUtils.safeCloseAsync(destFile);
+      await FileUtils.safeCloseAsync(srcFile);
     }
     return new fileUri.FileUri('');
   }
@@ -154,6 +154,15 @@ export class FileUtils {
       return JSON.parse(decoder.decodeToString(new Uint8Array(buffer)));
     }
     return Promise.reject()
+  }
+
+  private static async safeCloseAsync(file: fs.File | null): Promise<void> {
+    if (file) {
+      try {
+        await fs.close(file);
+      } catch {
+      }
+    }
   }
 
   private static safeClose(file: fs.File | null): void {
